@@ -6,7 +6,7 @@ import { getSession } from "@/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kho Đề Thầy Tâm — THỬ NGHIỆM (R2)",
+  title: "Kho Đề Thầy Tâm — Kiểm tra & Chấm tự luận AI",
   description:
     "Số hóa đề thi Toán từ PDF, Ảnh, Word; tổ chức kho đề thầy Tâm cho học sinh và chấm tự luận bằng AI.",
   manifest: "/manifest.webmanifest",

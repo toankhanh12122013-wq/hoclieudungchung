@@ -86,7 +86,7 @@ export default function UsagePage() {
       <Bar percent={usage.storagePercent} />
       <h3>Hình đề</h3>
       <p>
-        Hình mới nhập vào tự thành file ảnh trên Cloudflare R2 (đã nén; R2 lỗi thì dự phòng Vercel Blob), Neon chỉ giữ đường link.
+        Hình mới nhập vào tự thành file ảnh trên Vercel Blob (đã nén), Neon chỉ giữ đường link.
         Còn khoảng {usage.remainingDataUriFigures} hình nhúng cũ trong đề/ngân hàng.
       </p>
       <button onClick={migrate} disabled={busy}>

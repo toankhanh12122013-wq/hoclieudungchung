@@ -7,7 +7,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/thi",
-    name: "Kho Đề Thầy Tâm — THỬ NGHIỆM",
+    name: "Kho Đề Thầy Tâm — Lớp của em",
     short_name: "Lớp của em",
     description:
       "Học sinh nhập mã PIN vào lớp: làm bài thi, xem Cây Hạnh Phúc, nhận xét của thầy và đề ôn luyện.",

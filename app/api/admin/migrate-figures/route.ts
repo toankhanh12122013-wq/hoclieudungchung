@@ -7,10 +7,8 @@ import {
   requireDb,
   requireTeacher,
 } from "@/lib/api-helpers";
-import {
-  convertFiguresToBlob,
-  figureStorageConfigured,
-} from "@/lib/figure-blob";
+import { convertFiguresToBlob } from "@/lib/figure-blob";
+import { blobConfigured } from "@/lib/material-upload";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,7 +16,7 @@ export const maxDuration = 60;
 
 /**
  * POST — chuyển hình nhúng base64 trong đề + ngân hàng câu hỏi cũ
- * thành file ảnh trên Cloudflare R2 (dự phòng Vercel Blob), mỗi lần một lô nhỏ. Trang quản trị
+ * thành file ảnh trên Vercel Blob, mỗi lần một lô nhỏ. Trang quản trị
  * gọi lặp lại tới khi remaining = 0.
  */
 export async function POST() {
@@ -28,9 +26,9 @@ export async function POST() {
     return errorResponse("Chỉ quản trị viên chuyển hình được.", 403);
   const db = requireDb();
   if (isErrorResponse(db)) return db;
-  if (!figureStorageConfigured())
+  if (!blobConfigured())
     return errorResponse(
-      "Chưa cấu hình kho hình R2 (5 biến R2_* trên Vercel) hoặc Blob dự phòng, rồi Redeploy.",
+      "Chưa cấu hình kho Blob trên Vercel (Storage → Blob → Connect với project, rồi Redeploy).",
       503
     );
   let converted = 0;
