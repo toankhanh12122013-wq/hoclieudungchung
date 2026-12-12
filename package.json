@@ -1,0 +1,40 @@
+{
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@vercel/blob": "^2.9.0",
+    "bcryptjs": "^2.4.3",
+    "docx": "^9.0.0",
+    "drizzle-orm": "^0.36.4",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.11",
+    "mammoth": "^1.8.0",
+    "next": "15.5.29",
+    "pdf-parse": "^1.1.1",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "sharp": "^0.35.6",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/katex": "^0.16.7",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.4",
+    "@types/react-dom": "^19.0.2",
+    "drizzle-kit": "^0.28.1",
+    "eslint": "^9.18.0",
+    "eslint-config-next": "15.5.29",
+    "typescript": "^5.7.2"
+  },
+  "name": "hoclieudungchung-thu-nghiem",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "db:generate": "drizzle-kit generate",
+    "db:push": "drizzle-kit push",
+    "dev": "next dev",
+    "lint": "next lint",
+    "start": "next start"
+  },
+  "version": "1.0.0"
+}
