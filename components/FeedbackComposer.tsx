@@ -98,7 +98,7 @@ export default function FeedbackComposer({
         style={{ width: "100%", marginTop: "0.6rem" }} />
       <label className="label">Chương cần ôn (cách nhau dấu ;)</label>
       <input className="input" value={weak} onChange={(e) => setWeak(e.target.value)}
-        placeholder="Ví dụ: Mũ – Logarit; Hình học không gian" style={{ width: "100%" }} />
+        placeholder="Ví dụ: Hàm số mũ và hàm số lôgarit; Quan hệ vuông góc trong không gian" style={{ width: "100%" }} />
       {suggested.length > 0 && (
         <p className="muted">💡 Đề khớp chương cần ôn: {suggested.map((e) => (
           <button key={e.examId} type="button" className="btn btn-sm" style={{ marginRight: 6 }}

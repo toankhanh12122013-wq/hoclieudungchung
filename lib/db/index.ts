@@ -23,6 +23,16 @@ export function getDb(): Db {
       "DATABASE_URL chưa được cấu hình. Hãy tạo database Neon và khai báo biến môi trường DATABASE_URL (xem README.md)."
     );
   }
-  cached = drizzle(neon(url), { schema });
+  // Tự dùng endpoint pooled (-pooler) của Neon nếu chuỗi chưa có: nhiều
+  // request đồng thời (cả lớp nộp bài) không bị nghẽn kết nối.
+  let pooled = url;
+  try {
+    const u = new URL(url);
+    if (u.hostname.startsWith("ep-") && !u.hostname.includes("-pooler")) {
+      u.hostname = u.hostname.replace(/^(ep-[^.]+)/, "$1-pooler");
+      pooled = u.toString();
+    }
+  } catch { /* giữ nguyên chuỗi gốc */ }
+  cached = drizzle(neon(pooled), { schema });
   return cached;
 }

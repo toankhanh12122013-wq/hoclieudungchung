@@ -17,17 +17,101 @@ export const BANK_TYPES: { value: BankQuestionType; label: string }[] = [
   { value: "short", label: "Trả lời ngắn" },
 ];
 
+export const GRADES = ["10", "11", "12"] as const;
+export type Grade = (typeof GRADES)[number];
+
+/**
+ * Chuyên đề = tên chương SGK Toán Kết nối tri thức với cuộc sống,
+ * đúng mục lục sách thầy gửi (10: 9 chương I–IX, 11: 9 chương I–IX,
+ * 12: 6 chương I–VI), xếp theo thứ tự chương trong sách.
+ * Lọc chọn khối trước, rồi chuyên đề của khối đó.
+ */
+export const CHAPTERS_BY_GRADE: Record<Grade, string[]> = {
+  "10": [
+    "Mệnh đề và tập hợp",
+    "Bất phương trình và hệ bất phương trình bậc nhất hai ẩn",
+    "Hệ thức lượng trong tam giác",
+    "Vectơ",
+    "Các số đặc trưng của mẫu số liệu không ghép nhóm",
+    "Hàm số, đồ thị và ứng dụng",
+    "Phương pháp toạ độ trong mặt phẳng",
+    "Đại số tổ hợp",
+    "Tính xác suất theo định nghĩa cổ điển",
+  ],
+  "11": [
+    "Hàm số lượng giác và phương trình lượng giác",
+    "Dãy số. Cấp số cộng và cấp số nhân",
+    "Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm",
+    "Quan hệ song song trong không gian",
+    "Giới hạn. Hàm số liên tục",
+    "Hàm số mũ và hàm số lôgarit",
+    "Quan hệ vuông góc trong không gian",
+    "Các quy tắc tính xác suất",
+    "Đạo hàm",
+  ],
+  "12": [
+    "Ứng dụng đạo hàm để khảo sát và vẽ đồ thị hàm số",
+    "Vectơ và hệ trục toạ độ trong không gian",
+    "Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm",
+    "Nguyên hàm và tích phân",
+    "Phương pháp toạ độ trong không gian",
+    "Xác suất có điều kiện",
+  ],
+};
+
 export const CHAPTERS = [
-  "Hàm số và đạo hàm",
-  "Nguyên hàm – Tích phân",
-  "Mũ – Logarit",
-  "Vectơ và tọa độ Oxyz",
-  "Hình học không gian",
-  "Thống kê",
-  "Xác suất",
-  "Dãy số – Cấp số",
+  ...CHAPTERS_BY_GRADE["10"],
+  ...CHAPTERS_BY_GRADE["11"],
+  ...CHAPTERS_BY_GRADE["12"],
   "Chưa phân loại",
 ] as const;
+
+/**
+ * Tên chuyên đề cũ (trước khi đối chiếu mục lục SGK KNTT) còn nằm trong
+ * ngân hàng: khi tách lại đề, câu mang nhãn cũ được gắn lại theo tên
+ * chương sách. "Vectơ và tọa độ Oxyz" cũ gộp chương II + V Toán 12 nên
+ * phải gắn lại theo nội dung; "Hình học không gian" không phải chương
+ * KNTT (thể tích/khoảng cách nằm ở chương VII Toán 11).
+ */
+export const LEGACY_CHAPTERS = [
+  "Mệnh đề – Tập hợp",
+  "Bất phương trình – Hệ bất phương trình bậc nhất hai ẩn",
+  "Thống kê",
+  "Phương pháp tọa độ trong mặt phẳng",
+  "Xác suất cổ điển",
+  "Hàm số lượng giác – Phương trình lượng giác",
+  "Dãy số – Cấp số",
+  "Các số đặc trưng của mẫu số liệu ghép nhóm",
+  "Giới hạn – Hàm số liên tục",
+  "Mũ – Logarit",
+  "Hàm số và đạo hàm",
+  "Vectơ và tọa độ Oxyz",
+  "Các số đặc trưng đo mức độ phân tán",
+  "Nguyên hàm – Tích phân",
+  "Hình học không gian",
+  "Xác suất",
+] as const;
+
+export function isLegacyChapter(chapter: string): boolean {
+  return (LEGACY_CHAPTERS as readonly string[]).includes(chapter);
+}
+
+export function gradeOfChapter(chapter: string): string {
+  for (const g of GRADES) if (CHAPTERS_BY_GRADE[g].includes(chapter)) return g;
+  return "";
+}
+
+export function normalizeGrade(v: unknown): string {
+  const m = String(v ?? "").match(/1[012]/);
+  return m ? m[0] : "";
+}
+
+/** Đoán khối từ tên đề: "K10", "Khối 11", "Lớp 12", "Toán 10"... */
+export function inferGradeFromTitle(title: string): string {
+  const t = ` ${normalizeText(title)} `;
+  const m = t.match(/\b(?:k|khoi|lop|toan)\s?(10|11|12)\b/);
+  return m ? m[1] : "";
+}
 
 export const LEVELS = [
   "Nhận biết",
@@ -40,6 +124,7 @@ export const LEVELS = [
 export interface ExtractedQuestion {
   type: BankQuestionType;
   content: BankContent;
+  grade: string;
   chapter: string;
   level: string;
   sourceTitle: string;
@@ -60,7 +145,7 @@ export function normalizeText(s: string): string {
     .replace(/\s+/g, " ");
 }
 
-function questionText(type: BankQuestionType, c: BankContent): string {
+export function questionText(type: BankQuestionType, c: BankContent): string {
   if (type === "mcq") {
     const q = c as McqQuestion;
     return `${q.question} ${(q.options || []).join(" ")}`;
@@ -90,39 +175,94 @@ export function contentHash(type: BankQuestionType, c: BankContent): string {
  * Chỉ gắn chương khi điểm cao nhất >= 3 và thắng hẳn chương thứ hai;
  * mơ hồ/thiếu bằng chứng -> "Chưa phân loại" thay vì đoán bừa.
  * Ví dụ lỗi cũ: "số hạng chứa x^5 trong khai triển nhị thức" bị gắn
- * Dãy số – Cấp số vì từ "so hang" — nay "so hang" đơn lẻ không còn là
+ * Dãy số vì từ "so hang" — nay "so hang" đơn lẻ không còn là
  * bằng chứng; "dãy số liệu" (thống kê) cũng không tính là "dãy số".
  */
 const CHAPTER_RULES: [string, string[], string[]][] = [
-  ["Nguyên hàm – Tích phân",
-    ["nguyen ham", "tich phan", "dien tich hinh phang", "the tich khoi tron xoay"],
-    ["dien tich", "the tich"]],
-  ["Mũ – Logarit",
-    ["logarit", "log", "ln", "ham mu", "ham so mu", "phuong trinh mu", "bat phuong trinh mu", "mu va logarit"],
-    ["lai suat", "tang truong", "phan ra phong xa", "chu ki ban ra"]],
-  ["Vectơ và tọa độ Oxyz",
-    ["oxyz", "vecto", "tich vo huong", "tich co huong", "phuong trinh mat phang", "phuong trinh duong thang", "phuong trinh mat cau", "phuong trinh tong quat", "phap tuyen", "chi phuong", "toa do trong khong gian", "he truc toa do"],
-    ["toa do", "mat phang", "mat cau", "duong thang", "khoang cach", "goc giua"]],
-  ["Thống kê",
-    ["thong ke", "phuong sai", "do lech chuan", "tu phan vi", "trung vi", "mau so lieu", "ghep nhom", "khoang bien thien", "bang tan so"],
-    ["tan so", "so lieu", "bieu do"]],
-  ["Xác suất",
-    ["xac suat", "bien co", "khong gian mau"],
-    ["to hop", "chinh hop", "hoan vi", "nhi thuc", "chon ngau nhien", "rut ngau nhien", "xuc xac", "dong xu", "so cach chon"]],
-  ["Dãy số – Cấp số",
+  // ---- Khối 10 ----
+  ["Mệnh đề và tập hợp",
+    ["menh de", "tap hop", "tap con", "phan bu", "dieu kien can", "dieu kien du"],
+    ["khoang", "doan", "nua khoang", "giao cua", "hop cua"]],
+  ["Bất phương trình và hệ bất phương trình bậc nhất hai ẩn",
+    ["bat phuong trinh bac nhat hai an", "he bat phuong trinh", "mien nghiem", "hai an"],
+    ["bat phuong trinh", "he bat"]],
+  ["Hệ thức lượng trong tam giác",
+    ["he thuc luong", "dinh li sin", "dinh ly sin", "dinh li cosin", "dinh ly cosin", "dinh li co sin", "ban kinh duong tron ngoai tiep", "dien tich tam giac"],
+    ["tam giac abc", "goc a", "canh bc"]],
+  ["Vectơ",
+    ["vecto", "tich vo huong", "hai vecto bang nhau", "vecto doi", "vecto khong", "quy tac hinh binh hanh", "quy tac ba diem"],
+    ["trung diem", "trong tam"]],
+  ["Các số đặc trưng của mẫu số liệu không ghép nhóm",
+    ["khong ghep nhom", "so gan dung", "sai so", "mau so lieu", "bang tan so", "so trung binh", "trung vi", "so dac trung xu the", "do phan tan"],
+    ["tan so", "so lieu", "bieu do", "tu phan vi", "phuong sai", "do lech chuan"]],
+  ["Hàm số, đồ thị và ứng dụng",
+    ["ham so bac hai", "parabol", "dau tam thuc", "tam thuc bac hai", "bat phuong trinh bac hai", "phuong trinh quy ve bac hai", "dinh cua parabol", "truc doi xung"],
+    ["ham so", "do thi", "tap xac dinh"]],
+  ["Phương pháp toạ độ trong mặt phẳng",
+    ["phuong trinh duong tron", "duong elip", "elip", "hypebol", "ba duong conic", "duong conic", "tieu diem", "trong mat phang oxy", "mat phang oxy", "phuong trinh tham so cua duong thang", "phuong trinh tong quat cua duong thang"],
+    ["duong thang", "duong tron", "toa do", "khoang cach tu diem"]],
+  ["Đại số tổ hợp",
+    ["quy tac dem", "quy tac cong", "quy tac nhan", "hoan vi", "chinh hop", "to hop", "nhi thuc niu ton", "nhi thuc newton", "khai trien nhi thuc", "so cach chon", "so cach xep"],
+    ["chon ngau nhien", "xep thanh hang", "giai thua"]],
+  ["Tính xác suất theo định nghĩa cổ điển",
+    ["xac suat co dien", "khong gian mau", "bien co", "xac suat cua bien co"],
+    ["xac suat", "xuc xac", "dong xu", "rut ngau nhien", "chon ngau nhien"]],
+  // ---- Khối 11 ----
+  ["Hàm số lượng giác và phương trình lượng giác",
+    ["ham so luong giac", "phuong trinh luong giac", "goc luong giac", "cung luong giac", "duong tron luong giac", "sin", "cos", "tan", "cot"],
+    ["luong giac", "tuan hoan"]],
+  ["Dãy số. Cấp số cộng và cấp số nhân",
     ["cap so cong", "cap so nhan", "cap so", "cong sai", "cong boi", "day so", "so hang tong quat", "so hang thu", "day truy hoi"],
     ["so hang dau", "u n"]],
-  ["Hình học không gian",
-    ["hinh chop", "lang tru", "tu dien", "hinh tru", "hinh non", "hinh cau", "khoi chop", "khoi lang tru", "khoi tu dien", "khoi tru", "khoi non", "khoi cau", "khoi da dien", "goc giua duong thang va mat phang", "goc giua hai mat phang"],
-    ["goc giua", "khoang cach", "the tich", "dien tich xung quanh", "dien tich toan phan", "mat ben", "canh ben"]],
-  ["Hàm số và đạo hàm",
-    ["dao ham", "cuc tri", "dong bien", "nghich bien", "tiem can", "bang bien thien", "tiep tuyen", "don dieu", "diem cuc dai", "diem cuc tieu", "ham so bac ba", "ham so bac bon", "do thi ham so"],
-    ["ham so", "do thi", "gia tri lon nhat", "gia tri nho nhat", "tap xac dinh"]],
+  ["Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm",
+    ["ghep nhom", "xu the trung tam", "so dac trung", "nhom chua trung vi", "nhom chua tu phan vi"],
+    ["thong ke", "mau so lieu", "trung vi", "tu phan vi", "so trung binh"]],
+  ["Quan hệ song song trong không gian",
+    ["quan he song song", "duong thang song song voi mat phang", "hai mat phang song song", "phep chieu song song", "hinh bieu dien", "thiet dien"],
+    ["song song", "giao tuyen", "mat phang"]],
+  ["Giới hạn. Hàm số liên tục",
+    ["gioi han", "ham so lien tuc", "lien tuc tai", "lien tuc tren", "lim"],
+    ["lien tuc", "vo cuc"]],
+  ["Hàm số mũ và hàm số lôgarit",
+    ["logarit", "log", "ln", "ham mu", "ham so mu", "phuong trinh mu", "bat phuong trinh mu", "mu va logarit", "luy thua", "can bac"],
+    ["lai suat", "tang truong", "phan ra phong xa", "chu ki ban ra"]],
+  ["Quan hệ vuông góc trong không gian",
+    ["quan he vuong goc", "duong thang vuong goc voi mat phang", "hai mat phang vuong goc", "hai duong thang vuong goc", "goc nhi dien", "hinh chieu vuong goc", "duong vuong goc chung", "goc giua duong thang va mat phang", "goc giua hai mat phang", "the tich khoi", "the tich cua khoi", "hinh chop", "lang tru", "tu dien", "hinh tru", "hinh non", "hinh cau", "khoi chop", "khoi lang tru", "khoi tu dien", "khoi tru", "khoi non", "khoi cau", "khoi da dien"],
+    ["vuong goc", "khoang cach", "goc giua", "the tich", "dien tich xung quanh", "dien tich toan phan", "mat ben", "canh ben"]],
+  ["Các quy tắc tính xác suất",
+    ["quy tac cong xac suat", "quy tac nhan xac suat", "bien co doc lap", "bien co xung khac", "bien co doi", "cong thuc cong xac suat"],
+    ["xac suat", "doc lap", "xung khac"]],
+  ["Đạo hàm",
+    ["dao ham cap hai", "dinh nghia dao ham", "quy tac tinh dao ham", "tinh dao ham", "dao ham cua ham so", "y nghia cua dao ham", "dao ham"],
+    ["tiep tuyen", "he so goc"]],
+  // ---- Khối 12 ----
+  ["Ứng dụng đạo hàm để khảo sát và vẽ đồ thị hàm số",
+    ["ung dung dao ham", "khao sat va ve do thi", "cuc tri", "dong bien", "nghich bien", "tiem can", "bang bien thien", "tiep tuyen", "don dieu", "diem cuc dai", "diem cuc tieu", "ham so bac ba", "ham so bac bon", "do thi ham so", "khao sat ham so"],
+    ["ham so", "do thi", "gia tri lon nhat", "gia tri nho nhat"]],
+  ["Vectơ và hệ trục toạ độ trong không gian",
+    ["vecto trong khong gian", "he truc toa do", "bieu thuc toa do", "toa do cua vecto", "toa do vecto", "tich vo huong trong khong gian", "hai vecto cung phuong", "ba vecto dong phang", "do dai cua vecto", "trong khong gian voi he toa do"],
+    ["oxyz", "vecto", "toa do", "trung diem", "trong tam"]],
+  ["Phương pháp toạ độ trong không gian",
+    ["phuong trinh mat phang", "phuong trinh duong thang trong khong gian", "phuong trinh mat cau", "mat cau", "phap tuyen", "chi phuong", "tich co huong", "cong thuc tinh goc trong khong gian", "phuong phap toa do trong khong gian"],
+    ["oxyz", "toa do", "mat phang", "duong thang", "goc giua"]],
+  ["Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm",
+    ["muc do phan tan", "khoang tu phan vi", "phuong sai", "do lech chuan", "khoang bien thien"],
+    ["thong ke", "ghep nhom", "mau so lieu"]],
+  ["Nguyên hàm và tích phân",
+    ["nguyen ham", "tich phan", "dien tich hinh phang", "the tich khoi tron xoay"],
+    ["dien tich", "the tich"]],
+  ["Xác suất có điều kiện",
+    ["xac suat co dieu kien", "cong thuc bayes", "bayes", "cong thuc xac suat toan phan", "so do hinh cay"],
+    ["xac suat", "dieu kien"]],
+  // Nhãn chung cũ (giữ để rà nhãn cũ; câu mới ưu tiên chuyên đề theo khối ở trên)
+  ["Xác suất",
+    ["xac suat"],
+    ["bien co", "khong gian mau"]],
 ];
 
-function chapterScores(text: string): Map<string, number> {
+function chapterScores(text: string, gradeHint = ""): Map<string, number> {
   // Giữ lại lệnh LaTeX mang nghĩa chương trước khi normalizeText xóa chúng:
-  // \log, \ln (Mũ – Logarit), \int (Tích phân), \vec (Vectơ).
+  // \log, \ln (Hàm số mũ và hàm số lôgarit), \int (Tích phân), \vec (Vectơ).
   const kept = (text || "")
     .replace(/\\overrightarrow|\\vec/g, " vecto ")
     .replace(/\\log(?![a-zA-Z])/g, " log ")
@@ -135,13 +275,17 @@ function chapterScores(text: string): Map<string, number> {
     let score = 0;
     for (const k of strong) if (t.includes(` ${k} `)) score += 3;
     for (const k of support) if (t.includes(` ${k} `)) score += 1;
+    // Biết khối của đề nguồn thì chuyên đề cùng khối được cộng điểm:
+    // "vectơ" ở đề K10 là Vectơ 10, ở đề K12 là Oxyz; "thống kê/xác suất"
+    // mỗi khối một chuyên đề riêng.
+    if (score > 0 && gradeHint && gradeOfChapter(chapter) === gradeHint) score += 2;
     scores.set(chapter, score);
   }
   return scores;
 }
 
-export function autoTagChapter(text: string): string {
-  const ranked = [...chapterScores(text).entries()].sort((a, b) => b[1] - a[1]);
+export function autoTagChapter(text: string, gradeHint = ""): string {
+  const ranked = [...chapterScores(text, normalizeGrade(gradeHint)).entries()].sort((a, b) => b[1] - a[1]);
   const [best, bestScore] = ranked[0] ?? ["Chưa phân loại", 0];
   const secondScore = ranked[1]?.[1] ?? 0;
   return bestScore >= 3 && bestScore > secondScore ? best : "Chưa phân loại";
@@ -154,6 +298,23 @@ export function autoTagChapter(text: string): string {
  * thì không tin nữa. Nhãn thầy tự sửa mà nội dung có bằng chứng vẫn giữ.
  */
 export function chapterHasEvidence(chapter: string, text: string): boolean {
+  if (chapter === "Thống kê")
+    return ["Các số đặc trưng của mẫu số liệu không ghép nhóm", "Các số đặc trưng đo xu thế trung tâm của mẫu số liệu ghép nhóm", "Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm"].some(
+      (c) => (chapterScores(text).get(c) ?? 0) > 0
+    );
+  if (chapter === "Xác suất")
+    return ["Tính xác suất theo định nghĩa cổ điển", "Các quy tắc tính xác suất", "Xác suất có điều kiện"].some(
+      (c) => (chapterScores(text).get(c) ?? 0) > 0
+    );
+  const legacyMap: Record<string, string[]> = {
+    "Vectơ và tọa độ Oxyz": ["Vectơ và hệ trục toạ độ trong không gian", "Phương pháp toạ độ trong không gian"],
+    "Hình học không gian": ["Quan hệ vuông góc trong không gian"],
+    "Hàm số và đạo hàm": ["Ứng dụng đạo hàm để khảo sát và vẽ đồ thị hàm số", "Đạo hàm"],
+    "Mũ – Logarit": ["Hàm số mũ và hàm số lôgarit"],
+    "Xác suất cổ điển": ["Tính xác suất theo định nghĩa cổ điển"],
+  };
+  const mapped = legacyMap[chapter];
+  if (mapped) return mapped.some((c) => (chapterScores(text).get(c) ?? 0) > 0);
   return (chapterScores(text).get(chapter) ?? 0) > 0;
 }
 
@@ -172,17 +333,21 @@ export function autoTagLevel(text: string, type: BankQuestionType): string {
 /** Tách mọi câu mcq/tf/short của một đề thành câu lẻ cho ngân hàng (bỏ tự luận). */
 export function extractQuestions(
   parts: ExamParts,
-  sourceTitle: string
+  sourceTitle: string,
+  gradeHint = ""
 ): ExtractedQuestion[] {
+  const examGrade = normalizeGrade(gradeHint) || inferGradeFromTitle(sourceTitle);
   const out: ExtractedQuestion[] = [];
   const push = (type: BankQuestionType, content: BankContent) => {
     if (!content || !String((content as { question?: string }).question || "").trim())
       return;
     const text = questionText(type, content);
+    const chapter = autoTagChapter(text, examGrade);
     out.push({
       type,
       content: JSON.parse(JSON.stringify(content)) as BankContent,
-      chapter: autoTagChapter(text),
+      grade: examGrade || gradeOfChapter(chapter),
+      chapter,
       level: autoTagLevel(text, type),
       sourceTitle,
       contentHash: contentHash(type, content),
@@ -266,6 +431,7 @@ export function levelMatrixTotals(matrix: LevelMatrix) {
 export interface MatrixPoolItem {
   id: number;
   type: BankQuestionType;
+  grade?: string;
   chapter: string;
   level: string;
   content: BankContent;
@@ -291,11 +457,13 @@ export interface LevelMatrixResult {
 /** Số câu sẵn có theo dạng × mức độ (lọc chương nếu có) để thầy đặt ma trận. */
 export function countByTypeLevel(
   pool: MatrixPoolItem[],
-  chapters: string[] = []
+  chapters: string[] = [],
+  grade = ""
 ): LevelMatrix {
   const out = normalizeLevelMatrix(null);
   const wanted = chapters.filter(Boolean);
   for (const q of pool) {
+    if (grade && (q.grade || gradeOfChapter(q.chapter)) !== grade) continue;
     if (wanted.length && !wanted.includes(q.chapter)) continue;
     if ((MATRIX_LEVELS as readonly string[]).includes(q.level))
       out[q.type][q.level as MatrixLevel] += 1;
@@ -310,12 +478,14 @@ export function countByTypeLevel(
 export function pickLevelMatrix(
   pool: MatrixPoolItem[],
   matrix: LevelMatrix,
-  filters: { chapters?: string[] } = {},
+  filters: { chapters?: string[]; grade?: string } = {},
   rng: () => number = Math.random
 ): LevelMatrixResult {
   const chapters = filters.chapters?.filter(Boolean) || [];
   const eligible = pool.filter(
-    (q) => chapters.length === 0 || chapters.includes(q.chapter)
+    (q) =>
+      (!filters.grade || (q.grade || gradeOfChapter(q.chapter)) === filters.grade) &&
+      (chapters.length === 0 || chapters.includes(q.chapter))
   );
   const picked: MatrixPoolItem[] = [];
   const shortages: LevelMatrixShortage[] = [];
@@ -356,13 +526,14 @@ function shuffled<T>(arr: T[], rng: () => number): T[] {
 export function pickMatrix(
   pool: MatrixPoolItem[],
   counts: MatrixCounts,
-  filters: { chapters?: string[]; levels?: string[] } = {},
+  filters: { chapters?: string[]; levels?: string[]; grade?: string } = {},
   rng: () => number = Math.random
 ): MatrixResult {
   const chapters = filters.chapters?.filter(Boolean) || [];
   const levels = filters.levels?.filter(Boolean) || [];
   const eligible = pool.filter(
     (q) =>
+      (!filters.grade || (q.grade || gradeOfChapter(q.chapter)) === filters.grade) &&
       (chapters.length === 0 || chapters.includes(q.chapter)) &&
       (levels.length === 0 || levels.includes(q.level))
   );
@@ -420,7 +591,7 @@ export function pickReplacement(
   pool: MatrixPoolItem[],
   type: BankQuestionType,
   excludeIds: number[],
-  filters: { chapters?: string[]; levels?: string[] } = {},
+  filters: { chapters?: string[]; levels?: string[]; grade?: string } = {},
   rng: () => number = Math.random
 ): MatrixPoolItem | null {
   const chapters = filters.chapters?.filter(Boolean) || [];
@@ -430,6 +601,7 @@ export function pickReplacement(
     (q) =>
       q.type === type &&
       !exclude.has(q.id) &&
+      (!filters.grade || (q.grade || gradeOfChapter(q.chapter)) === filters.grade) &&
       (chapters.length === 0 || chapters.includes(q.chapter)) &&
       (levels.length === 0 || levels.includes(q.level))
   );

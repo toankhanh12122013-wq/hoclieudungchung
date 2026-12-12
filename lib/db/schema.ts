@@ -197,6 +197,8 @@ export const questions = pgTable("questions", {
   type: varchar("type", { length: 16 }).notNull(),
   /** Nội dung câu đúng hình dạng item trong ExamParts. */
   content: jsonb("content").$type<BankContent>().notNull(),
+  /** Khối 10/11/12 (rỗng = chưa rõ, suy từ chuyên đề/tên đề khi tách lại). */
+  grade: varchar("grade", { length: 16 }).notNull().default(""),
   chapter: varchar("chapter", { length: 128 }).notNull().default("Chưa phân loại"),
   level: varchar("level", { length: 32 }).notNull().default("Chưa phân loại"),
   sourceTitle: varchar("source_title", { length: 256 }).notNull().default(""),

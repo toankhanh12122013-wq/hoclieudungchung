@@ -5,7 +5,9 @@ import HeaderNav, { type NavGroup, type NavItem } from "@/components/HeaderNav";
 
 export default async function Header() {
   const session = await getSession();
-  const trial = session ? await getTrialState(session.id) : null;
+  const trial = !session ? null : session.role === "admin"
+    ? { role: "admin", isPro: true, trialUsesLeft: 0 }
+    : await getTrialState(session.id);
 
   const publicItems: NavItem[] = [
     { href: "/", label: "Trang chủ", icon: "🏠" },
@@ -45,6 +47,7 @@ export default async function Header() {
                 label: "Quản lý",
                 items: [
                   { href: "/admin/accounts", label: "Quản lý tài khoản", icon: "🛡️" },
+                  { href: "/admin/usage", label: "Dung lượng hệ thống", icon: "📦" },
                 ],
               },
             ]

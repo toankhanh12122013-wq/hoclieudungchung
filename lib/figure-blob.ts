@@ -1,11 +1,9 @@
-// BẢN THỬ NGHIỆM (hoclieudungchung-thu-nghiem) — không dùng cho trang thật.
-// Hình đề: chuyển ảnh nhúng data URI (base64) thành file ảnh thật.
-// Ưu tiên Cloudflare R2 (S3 API, ký SigV4 bằng crypto có sẵn, không thêm
-// thư viện): R2 miễn phí 10 GB, tải ra không tính phí truyền, nên Neon
-// không còn phải truyền hình. R2 chưa cấu hình hoặc lỗi thì dự phòng
-// Vercel Blob. Cả hai đều không có thì giữ nguyên data URI (đề vẫn dùng
-// được), nội dung trong Neon chỉ giữ URL khi chuyển thành công.
-import { createHash, createHmac } from "crypto";
+// Hình đề: chuyển ảnh nhúng data URI (base64) trong nội dung câu hỏi
+// thành file ảnh thật trên Vercel Blob, nội dung chỉ giữ URL.
+// Lý do: base64 trong Neon làm mỗi lần tải đề/ngân hàng phải chuyển
+// hàng MB qua Neon, hết hạn mức network transfer 5 GB/tháng của gói
+// miễn phí. Ảnh trên Blob tải thẳng từ CDN, Neon chỉ trả chữ + URL.
+import { createHash } from "crypto";
 import { put } from "@vercel/blob";
 import { blobConfigured } from "./material-upload";
 
@@ -18,126 +16,6 @@ export interface FigureConvertResult<T> {
   failed: number;
   bytesBefore: number;
   bytesAfter: number;
-}
-
-interface R2Config {
-  accountId: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  bucket: string;
-  publicBaseUrl: string;
-}
-
-function r2Config(): R2Config | null {
-  const accountId = process.env.R2_ACCOUNT_ID?.trim();
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
-  const bucket = process.env.R2_BUCKET?.trim();
-  const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL?.trim().replace(/\/+$/, "");
-  if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !publicBaseUrl)
-    return null;
-  return { accountId, accessKeyId, secretAccessKey, bucket, publicBaseUrl };
-}
-
-export function r2Configured(): boolean {
-  return r2Config() !== null;
-}
-
-/** Kho hình đang dùng: R2 trước, Blob dự phòng, none = giữ data URI. */
-export function figureStorageMode(): "r2" | "blob" | "none" {
-  if (r2Configured()) return "r2";
-  if (blobConfigured()) return "blob";
-  return "none";
-}
-
-export function figureStorageConfigured(): boolean {
-  return figureStorageMode() !== "none";
-}
-
-function sha256Hex(data: Buffer | string): string {
-  return createHash("sha256").update(data).digest("hex");
-}
-
-function hmac(key: Buffer | string, data: string): Buffer {
-  return createHmac("sha256", key).update(data).digest();
-}
-
-/**
- * PUT một object lên R2 qua S3 API (path-style), ký AWS Signature V4.
- * Endpoint: https://<account-id>.r2.cloudflarestorage.com/<bucket>/<key>
- * Region của R2 là "auto". URL công khai lấy từ R2_PUBLIC_BASE_URL
- * (địa chỉ r2.dev của bucket hoặc tên miền riêng đã gắn vào bucket).
- */
-async function uploadToR2(
-  cfg: R2Config,
-  key: string,
-  body: Buffer,
-  contentType: string
-): Promise<string> {
-  const host = `${cfg.accountId}.r2.cloudflarestorage.com`;
-  const canonicalUri =
-    "/" +
-    [cfg.bucket, ...key.split("/")]
-      .map((seg) => encodeURIComponent(seg))
-      .join("/");
-  const now = new Date();
-  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
-  const dateStamp = amzDate.slice(0, 8);
-  const payloadHash = sha256Hex(body);
-  const cacheControl = "public, max-age=31536000, immutable";
-  const canonicalHeaders =
-    `cache-control:${cacheControl}\n` +
-    `content-type:${contentType}\n` +
-    `host:${host}\n` +
-    `x-amz-content-sha256:${payloadHash}\n` +
-    `x-amz-date:${amzDate}\n`;
-  const signedHeaders =
-    "cache-control;content-type;host;x-amz-content-sha256;x-amz-date";
-  const canonicalRequest = [
-    "PUT",
-    canonicalUri,
-    "",
-    canonicalHeaders,
-    signedHeaders,
-    payloadHash,
-  ].join("\n");
-  const scope = `${dateStamp}/auto/s3/aws4_request`;
-  const stringToSign = [
-    "AWS4-HMAC-SHA256",
-    amzDate,
-    scope,
-    sha256Hex(canonicalRequest),
-  ].join("\n");
-  const kDate = hmac(`AWS4${cfg.secretAccessKey}`, dateStamp);
-  const kRegion = hmac(kDate, "auto");
-  const kService = hmac(kRegion, "s3");
-  const kSigning = hmac(kService, "aws4_request");
-  const signature = createHmac("sha256", kSigning)
-    .update(stringToSign)
-    .digest("hex");
-  const authorization =
-    `AWS4-HMAC-SHA256 Credential=${cfg.accessKeyId}/${scope}, ` +
-    `SignedHeaders=${signedHeaders}, Signature=${signature}`;
-
-  const res = await fetch(`https://${host}${canonicalUri}`, {
-    method: "PUT",
-    headers: {
-      Authorization: authorization,
-      "Cache-Control": cacheControl,
-      "Content-Type": contentType,
-      "x-amz-content-sha256": payloadHash,
-      "x-amz-date": amzDate,
-    },
-    body: new Uint8Array(body),
-  });
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => "")).slice(0, 300);
-    throw new Error(`R2 PUT ${res.status}: ${detail}`);
-  }
-  return `${cfg.publicBaseUrl}/${key
-    .split("/")
-    .map((seg) => encodeURIComponent(seg))
-    .join("/")}`;
 }
 
 async function uploadFigure(dataUri: string): Promise<string | null> {
@@ -167,20 +45,7 @@ async function uploadFigure(dataUri: string): Promise<string | null> {
     // sharp lỗi (ảnh lạ) thì tải nguyên bản.
   }
   const hash = createHash("sha256").update(body).digest("hex").slice(0, 32);
-  const key = `hinh-de/${hash}.${ext}`;
-
-  const cfg = r2Config();
-  if (cfg) {
-    try {
-      return await uploadToR2(cfg, key, body, contentType);
-    } catch {
-      // R2 lỗi (sai khóa, bucket chưa mở công khai...) thì thử Blob dự
-      // phòng; không có Blob thì trả null để giữ nguyên data URI.
-      if (!blobConfigured()) return null;
-    }
-  }
-  if (!blobConfigured()) return null;
-  const blob = await put(key, body, {
+  const blob = await put(`hinh-de/${hash}.${ext}`, body, {
     access: "public",
     contentType,
     addRandomSuffix: false,
@@ -192,16 +57,15 @@ async function uploadFigure(dataUri: string): Promise<string | null> {
 
 /**
  * Quét sâu mọi chuỗi trong object (parts đề, content câu hỏi), thay
- * ![hình](data:image/...;base64,...) bằng ![hình](https://...).
- * Ảnh giống nhau chỉ tải một lần. Chưa cấu hình R2/Blob hoặc tải lỗi
- * thì giữ nguyên data URI (đề vẫn dùng được) và đếm vào failed.
- * (Giữ tên convertFiguresToBlob để các route cũ không phải sửa.)
+ * ![hình](data:image/...;base64,...) bằng ![hình](https://...blob...).
+ * Ảnh giống nhau chỉ tải một lần. Blob chưa cấu hình / tải lỗi thì giữ
+ * nguyên data URI (đề vẫn dùng được) và đếm vào failed.
  */
 export async function convertFiguresToBlob<T>(
   input: T
 ): Promise<FigureConvertResult<T>> {
   const stats = { converted: 0, failed: 0, bytesBefore: 0, bytesAfter: 0 };
-  if (!figureStorageConfigured()) {
+  if (!blobConfigured()) {
     const text = JSON.stringify(input) ?? "";
     const n = (text.match(/data:image\//g) || []).length;
     return { value: input, converted: 0, failed: n, bytesBefore: 0, bytesAfter: 0 };

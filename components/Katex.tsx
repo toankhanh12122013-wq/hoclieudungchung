@@ -78,6 +78,8 @@ export const MathText = memo(function MathText({ text }: { text: string }) {
             key={p.key}
             src={p.value}
             alt="Hình vẽ"
+            loading="lazy"
+            decoding="async"
             style={{
               display: "block",
               margin: "10px auto",

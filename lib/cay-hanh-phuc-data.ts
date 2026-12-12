@@ -25,14 +25,14 @@ export async function loadClassScores(
 
   // Phòng thi: submissions gắn classId, khớp tên chuẩn trong danh sách
   // (tên trùng có kèm "(STT n)" khi nộp).
-  const subs = await db.select().from(submissions)
+  const subs = await db.select({roomId:submissions.roomId,studentName:submissions.studentName,submittedAt:submissions.submittedAt,totalScore:submissions.totalScore}).from(submissions)
     .where(eq(submissions.classId, cls.id));
   const roomIds = [...new Set(subs.map((s) => s.roomId))];
   const roomRows = roomIds.length
     ? await db.select().from(rooms).where(inArray(rooms.id, roomIds)) : [];
   const examIds = [...new Set(roomRows.map((r) => r.examId))];
   const examRows = examIds.length
-    ? await db.select().from(exams).where(inArray(exams.id, examIds)) : [];
+    ? await db.select({id:exams.id,totalPoints:exams.totalPoints}).from(exams).where(inArray(exams.id, examIds)) : [];
   const examById = new Map(examRows.map((e) => [e.id, e]));
   const roomById = new Map(roomRows.map((r) => [r.id, r]));
   for (const s of subs) {
@@ -50,10 +50,10 @@ export async function loadClassScores(
     .where(eq(mockExams.teacherId, cls.teacherId));
   if (mocks.length) {
     const mockExamIds = [...new Set(mocks.map((m) => m.examId))];
-    const mExams = await db.select().from(exams).where(inArray(exams.id, mockExamIds));
+    const mExams = await db.select({id:exams.id,totalPoints:exams.totalPoints}).from(exams).where(inArray(exams.id, mockExamIds));
     const mExamById = new Map(mExams.map((e) => [e.id, e]));
     const mockById = new Map(mocks.map((m) => [m.id, m]));
-    const attempts = await db.select().from(mockAttempts)
+    const attempts = await db.select({mockExamId:mockAttempts.mockExamId,studentName:mockAttempts.studentName,className:mockAttempts.className,submittedAt:mockAttempts.submittedAt,totalScore:mockAttempts.totalScore}).from(mockAttempts)
       .where(inArray(mockAttempts.mockExamId, mocks.map((m) => m.id)));
     for (const a of attempts) {
       if (!a.submittedAt || a.totalScore === null) continue;
