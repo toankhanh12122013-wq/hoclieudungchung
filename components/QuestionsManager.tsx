@@ -7,9 +7,6 @@ import ExamExportBar from "./ExamExportBar";
 import {
   BANK_TYPES,
   CHAPTERS,
-  CHAPTERS_BY_GRADE,
-  GRADES,
-  gradeOfChapter,
   DEFAULT_LEVEL_MATRIX,
   LEVELS,
   MATRIX_LEVELS,
@@ -25,7 +22,6 @@ interface BankItem {
   id: number;
   type: BankQuestionType;
   content: BankContent;
-  grade?: string;
   chapter: string;
   level: string;
   sourceTitle: string;
@@ -42,9 +38,6 @@ interface Stats {
   tf: number;
   short: number;
   unclassified: number;
-  grade10?: number;
-  grade11?: number;
-  grade12?: number;
   byTypeLevel?: Record<string, Record<string, number>>;
 }
 
@@ -53,28 +46,6 @@ const PART_LABEL: Record<BankQuestionType, string> = {
   tf: "Phần II. Đúng/Sai",
   short: "Phần III. Trả lời ngắn",
 };
-
-/** Mẫu ma trận chọn sẵn: bấm một mẫu là điền tên đề + khối + số câu + thời gian.
- * Thầy vẫn sửa tay mọi ô sau đó (chuyển thành "Tự nhập"). */
-const MATRIX_PRESETS: {
-  id: string; label: string; title: string; grade: string; duration: number;
-  matrix: LevelMatrix;
-}[] = [
-  { id: "tn12", label: "Thi thử tốt nghiệp Toán 12 (12 + 4 + 6)", title: "Đề thi thử tốt nghiệp Toán 12 (tạo theo ma trận)", grade: "12", duration: 90,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 }, short: { "Nhận biết": 1, "Thông hiểu": 2, "Vận dụng": 2, "Vận dụng cao": 1 } } },
-  { id: "ck12", label: "Cuối kì Toán 12 (12 + 4 + 6)", title: "Đề cuối kì Toán 12 (tạo theo ma trận)", grade: "12", duration: 90,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 }, short: { "Nhận biết": 1, "Thông hiểu": 2, "Vận dụng": 2, "Vận dụng cao": 1 } } },
-  { id: "gk12", label: "Giữa kì Toán 12 (12 + 2 + 4)", title: "Đề giữa kì Toán 12 (tạo theo ma trận)", grade: "12", duration: 60,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 0, "Vận dụng cao": 0 }, short: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 } } },
-  { id: "ck11", label: "Cuối kì Toán 11 (12 + 2 + 4)", title: "Đề cuối kì Toán 11 (tạo theo ma trận)", grade: "11", duration: 60,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 0, "Vận dụng cao": 0 }, short: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 } } },
-  { id: "gk11", label: "Giữa kì Toán 11 (12 + 2 + 4)", title: "Đề giữa kì Toán 11 (tạo theo ma trận)", grade: "11", duration: 60,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 0, "Vận dụng cao": 0 }, short: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 } } },
-  { id: "ck10", label: "Cuối kì Toán 10 (12 + 2 + 4)", title: "Đề cuối kì Toán 10 (tạo theo ma trận)", grade: "10", duration: 60,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 0, "Vận dụng cao": 0 }, short: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 } } },
-  { id: "gk10", label: "Giữa kì Toán 10 (12 + 2 + 4)", title: "Đề giữa kì Toán 10 (tạo theo ma trận)", grade: "10", duration: 60,
-    matrix: { mcq: { "Nhận biết": 5, "Thông hiểu": 4, "Vận dụng": 2, "Vận dụng cao": 1 }, tf: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 0, "Vận dụng cao": 0 }, short: { "Nhận biết": 1, "Thông hiểu": 1, "Vận dụng": 1, "Vận dụng cao": 1 } } },
-];
 
 function typeLabel(t: string) {
   return BANK_TYPES.find((x) => x.value === t)?.label || t;
@@ -133,7 +104,6 @@ export default function QuestionsManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [type, setType] = useState("");
-  const [grade, setGrade] = useState("");
   const [chapter, setChapter] = useState(() => typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("chapter") ?? "" : "");
   const [level, setLevel] = useState("");
   const [scope, setScope] = useState("all");
@@ -153,25 +123,13 @@ export default function QuestionsManager() {
   const [available, setAvailable] = useState<Record<string, Record<string, number>> | null>(null);
   const [duration, setDuration] = useState(90);
   const [matrixChapters, setMatrixChapters] = useState<string[]>(() => { const c = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("chapter") : null; return c ? [c] : []; });
-  const [matrixGrade, setMatrixGrade] = useState("");
-  const [preset, setPreset] = useState("custom");
-  function applyPreset(id: string) {
-    setPreset(id);
-    const pr = MATRIX_PRESETS.find((x) => x.id === id);
-    if (!pr) return; // "Tự nhập": giữ nguyên số đang có, thầy đánh tay
-    setTitle(pr.title);
-    setDuration(pr.duration);
-    setLevelMatrix(JSON.parse(JSON.stringify(pr.matrix)));
-    setMatrixGrade(pr.grade);
-    setMatrixChapters([]);
-  }
   const [preview, setPreview] = useState<BankItem[]>([]);
   const [warning, setWarning] = useState("");
   const [showAnswers, setShowAnswers] = useState(true);
   const [showExplanation, setShowExplanation] = useState(false);
   const [createdExam, setCreatedExam] = useState<{ id: number; title: string } | null>(null);
 
-  useEffect(() => { setPage(1); }, [type, grade, chapter, level, scope, q]);
+  useEffect(() => { setPage(1); }, [type, chapter, level, scope, q, page]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -179,7 +137,6 @@ export default function QuestionsManager() {
     try {
       const sp = new URLSearchParams();
       if (type) sp.set("type", type);
-      if (grade) sp.set("grade", grade);
       if (chapter) sp.set("chapter", chapter);
       if (level) sp.set("level", level);
       if (scope) sp.set("scope", scope);
@@ -202,7 +159,7 @@ export default function QuestionsManager() {
     } finally {
       setLoading(false);
     }
-  }, [type, grade, chapter, level, scope, q, page]);
+  }, [type, chapter, level, scope, q, page]);
 
   useEffect(() => {
     const t = setTimeout(load, 250);
@@ -216,7 +173,7 @@ export default function QuestionsManager() {
         const res = await fetch("/api/questions/matrix", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ availableOnly: true, chapters: matrixChapters, grade: matrixGrade }),
+          body: JSON.stringify({ availableOnly: true, chapters: matrixChapters }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.available) setAvailable(data.available);
@@ -225,7 +182,7 @@ export default function QuestionsManager() {
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [matrixChapters, matrixGrade]);
+  }, [matrixChapters]);
 
   async function extractAll() {
     if (
@@ -261,7 +218,6 @@ export default function QuestionsManager() {
     const mineShared = stats?.mineShared ?? 0;
     const filterDesc = [
       type ? typeLabel(type) : "",
-      grade ? `Khối ${grade}` : "",
       chapter,
       level,
     ]
@@ -282,7 +238,7 @@ export default function QuestionsManager() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          filtered ? { shared, type, grade, chapter, level } : { shared }
+          filtered ? { shared, type, chapter, level } : { shared }
         ),
       });
       const data = await res.json().catch(() => ({}));
@@ -357,7 +313,6 @@ export default function QuestionsManager() {
           matrix: levelMatrix,
           counts: levelMatrixTotals(levelMatrix).byType,
           chapters: matrixChapters,
-          grade: matrixGrade,
           durationMinutes: duration,
           preview: previewOnly,
           pickedIds: !previewOnly && preview.length ? preview.map((x) => x.id) : undefined,
@@ -393,7 +348,7 @@ export default function QuestionsManager() {
     try {
       const res = await fetch("/api/questions/matrix", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapters: matrixChapters, grade: matrixGrade,
+        body: JSON.stringify({ chapters: matrixChapters,
           replace: { type: item.type, level: item.level, excludeIds: preview.map((x) => x.id) } }),
       });
       const data = await res.json().catch(() => ({}));
@@ -403,8 +358,6 @@ export default function QuestionsManager() {
     finally { setBusy(false); }
   }
   const chapterOptions = Array.from(new Set([...CHAPTERS, ...chapters]));
-  const extraChapters = chapters.filter((c) => !(CHAPTERS as readonly string[]).includes(c));
-  const visibleGrades = grade ? GRADES.filter((g) => g === grade) : GRADES;
 
   return (
     <div>
@@ -428,7 +381,7 @@ export default function QuestionsManager() {
         </div>
       </div>
       <p className="muted">
-        Mỗi câu đứng riêng, gắn nhãn khối 10/11/12, chuyên đề và mức độ. Chọn khối trước rồi chọn chuyên đề của khối đó. Tách câu từ các đề
+        Mỗi câu đứng riêng, gắn nhãn chương và mức độ. Tách câu từ các đề
         trong kho, kiểm tra nhãn, rồi bốc câu theo ma trận ghép thành đề mới.
         Câu trùng nội dung tự bỏ qua.
       </p>
@@ -452,10 +405,6 @@ export default function QuestionsManager() {
           <div className="stat-card">
             <div className="num">{stats.short}</div>
             <div className="lbl">Trả lời ngắn</div>
-          </div>
-          <div className="stat-card">
-            <div className="num">{stats.grade10 ?? 0} · {stats.grade11 ?? 0} · {stats.grade12 ?? 0}</div>
-            <div className="lbl">Câu khối 10 · 11 · 12</div>
           </div>
           <div className="stat-card">
             <div className="num">{stats.unclassified}</div>
@@ -487,7 +436,7 @@ export default function QuestionsManager() {
           >
             Bỏ chia sẻ tất cả
           </button>
-          {(type || grade || chapter || level) && (
+          {(type || chapter || level) && (
             <>
               <button
                 className="btn"
@@ -506,9 +455,9 @@ export default function QuestionsManager() {
             </>
           )}
         </div>
-        {(type || grade || chapter || level) && (
+        {(type || chapter || level) && (
           <p className="muted" style={{ marginTop: "0.5rem" }}>
-            Bộ lọc đang chọn: {[type ? typeLabel(type) : "", grade ? `Khối ${grade}` : "", chapter, level]
+            Bộ lọc đang chọn: {[type ? typeLabel(type) : "", chapter, level]
               .filter(Boolean)
               .join(" · ")}
           </p>
@@ -517,33 +466,11 @@ export default function QuestionsManager() {
 
       <div className="card">
         <h2>Tạo đề theo ma trận</h2>
-        <p className="muted" style={{ marginBottom: "0.25rem" }}>
-          Hai cách: <strong>chọn mẫu có sẵn</strong> (điền luôn tên đề, khối, số câu, thời gian)
-          hoặc <strong>tự nhập</strong> — đánh tên đề và số câu từng ô ở dưới.
-        </p>
-        <div className="form-row">
-          <label>
-            Mẫu ma trận
-            <select className="select" value={preset} onChange={(e) => applyPreset(e.target.value)}>
-              <option value="custom">Tự nhập (đánh tay)</option>
-              {MATRIX_PRESETS.map((pr) => (
-                <option key={pr.id} value={pr.id}>{pr.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Khối lớp bốc câu
-            <select className="select" value={matrixGrade} onChange={(e) => { setMatrixGrade(e.target.value); setMatrixChapters([]); setPreset("custom"); }}>
-              <option value="">Tất cả khối 10 · 11 · 12</option>
-              {GRADES.map((g) => <option key={g} value={g}>Khối {g}</option>)}
-            </select>
-          </label>
-        </div>
         <div className="form-row">
           <input
             className="input"
             value={title}
-            onChange={(e) => { setTitle(e.target.value); setPreset("custom"); }}
+            onChange={(e) => setTitle(e.target.value)}
             placeholder="Tên đề mới"
           />
           <input
@@ -551,7 +478,7 @@ export default function QuestionsManager() {
             type="number"
             min={5}
             value={duration}
-            onChange={(e) => { setDuration(Number(e.target.value) || 90); setPreset("custom"); }}
+            onChange={(e) => setDuration(Number(e.target.value) || 90)}
             placeholder="Thời gian (phút)"
           />
         </div>
@@ -597,16 +524,15 @@ export default function QuestionsManager() {
                             fontWeight: short ? 700 : undefined,
                           }}
                           value={need}
-                          onChange={(e) => {
-                            setPreset("custom");
+                          onChange={(e) =>
                             setLevelMatrix({
                               ...levelMatrix,
                               [t.value]: {
                                 ...levelMatrix[t.value],
                                 [l]: Math.max(0, Math.min(50, Number(e.target.value) || 0)),
                               },
-                            });
-                          }}
+                            })
+                          }
                         />
                         <div
                           className="muted"
@@ -637,25 +563,20 @@ export default function QuestionsManager() {
           </table>
         </div>
         <p className="muted" style={{ marginBottom: "0.25rem" }}>
-          Lọc chuyên đề theo khối{matrixGrade ? ` ${matrixGrade}` : " 10 · 11 · 12"} (không chọn = tất cả chuyên đề của khối):
+          Lọc chương (không chọn = tất cả chương):
         </p>
-        {(matrixGrade ? GRADES.filter((g) => g === matrixGrade) : GRADES).map((g) => (
-          <div key={g} style={{ marginBottom: "0.4rem" }}>
-            <strong>Khối {g}:</strong>{" "}
-            <span style={{ display: "inline-flex", gap: "0.75rem", flexWrap: "wrap" }}>
-              {CHAPTERS_BY_GRADE[g].map((c) => (
-                <label key={c} className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={matrixChapters.includes(c)}
-                    onChange={() => toggle(matrixChapters, c, setMatrixChapters)}
-                  />
-                  {c}
-                </label>
-              ))}
-            </span>
-          </div>
-        ))}
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          {CHAPTERS.map((c) => (
+            <label key={c} className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={matrixChapters.includes(c)}
+                onChange={() => toggle(matrixChapters, c, setMatrixChapters)}
+              />
+              {c}
+            </label>
+          ))}
+        </div>
         <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem", flexWrap: "wrap" }}>
           <button className="btn" disabled={busy} onClick={() => matrix(true)}>
             Bốc thử xem trước
@@ -703,7 +624,6 @@ export default function QuestionsManager() {
                   <h4>Phần {["I", "II", "III"][partIdx]}. {t.label} ({partItems.length} câu)</h4>
                   {partItems.map((item, idx) => (
                     <div key={item.id} style={{ borderTop: "1px solid #e5e7eb", padding: "0.75rem 0" }}>
-                      {(item.grade || gradeOfChapter(item.chapter)) && <span className="badge badge-blue">Khối {item.grade || gradeOfChapter(item.chapter)}</span>}{" "}
                       <span className="badge badge-gray">{item.chapter}</span>{" "}
                       <span className="badge badge-yellow">{item.level}</span>
                       <div style={{ marginTop: "0.4rem" }}>
@@ -741,34 +661,15 @@ export default function QuestionsManager() {
           </select>
           <select
             className="select"
-            value={grade}
-            onChange={(e) => { setGrade(e.target.value); setChapter(""); }}
-          >
-            <option value="">Tất cả khối</option>
-            {GRADES.map((g) => (
-              <option key={g} value={g}>Khối {g}</option>
-            ))}
-          </select>
-          <select
-            className="select"
             value={chapter}
             onChange={(e) => setChapter(e.target.value)}
           >
-            <option value="">{grade ? `Tất cả chuyên đề khối ${grade}` : "Tất cả chuyên đề"}</option>
-            {visibleGrades.map((g) => (
-              <optgroup key={g} label={`Khối ${g}`}>
-                {CHAPTERS_BY_GRADE[g].map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </optgroup>
+            <option value="">Tất cả chương</option>
+            {chapterOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
-            {!grade && (
-              <optgroup label="Khác">
-                {["Chưa phân loại", ...extraChapters].map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </optgroup>
-            )}
           </select>
           <select className="select" value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="">Tất cả mức độ</option>
@@ -815,7 +716,6 @@ export default function QuestionsManager() {
               }}
             >
               <span className="badge badge-blue">{typeLabel(item.type)}</span>
-              {(item.grade || gradeOfChapter(item.chapter)) && <span className="badge badge-blue">Khối {item.grade || gradeOfChapter(item.chapter)}</span>}
               <span className="badge badge-gray">{item.chapter}</span>
               <span className="badge badge-yellow">{item.level}</span>
               {item.shared && <span className="badge badge-green">Đã chia sẻ</span>}
@@ -833,25 +733,18 @@ export default function QuestionsManager() {
                 style={{ marginTop: "0.75rem", alignItems: "end" }}
               >
                 <label>
-                  Chuyên đề (khối đi theo)
+                  Chương
                   <select
                     className="select"
                     value={item.chapter}
                     disabled={busy}
                     onChange={(e) => patchItem(item.id, { chapter: e.target.value })}
                   >
-                    {GRADES.map((g) => (
-                      <optgroup key={g} label={`Khối ${g}`}>
-                        {CHAPTERS_BY_GRADE[g].map((c) => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </optgroup>
+                    {chapterOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
                     ))}
-                    <optgroup label="Khác">
-                      {chapterOptions.filter((c) => !gradeOfChapter(c)).map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </optgroup>
                   </select>
                 </label>
                 <label>

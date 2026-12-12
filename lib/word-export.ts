@@ -251,11 +251,9 @@ async function svgImageBlock(svg: string): Promise<Paragraph | null> {
 /** Ảnh gốc nhúng base64 trong nội dung -> ảnh trong Word (giữ nguyên hình đề gốc). */
 async function imageBlock(src: string): Promise<Block> {
   const m = /^data:image\/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+/=]+)$/.exec(src);
-  if (m || /^https?:\/\//.test(src)) {
+  if (m) {
     try {
-      const data = m
-        ? Buffer.from(m[2], "base64")
-        : Buffer.from(await (await fetch(src)).arrayBuffer());
+      const data = Buffer.from(m[2], "base64");
       const { default: sharp } = await import("sharp");
       const meta = await sharp(data).metadata();
       const w = meta.width || 600;

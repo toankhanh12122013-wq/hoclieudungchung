@@ -120,16 +120,11 @@ export async function consumeAiUse(
 }
 
 /** Trạng thái dùng thử để hiện badge; null nếu không đọc được DB. */
-const trialCache = new Map<number, { at: number; state: TrialState | null }>();
 export async function getTrialState(
   teacherId: number
 ): Promise<TrialState | null> {
-  const hit = trialCache.get(teacherId);
-  if (hit && Date.now() - hit.at < 30_000) return hit.state;
   try {
-    const state = await loadTrial(teacherId);
-    trialCache.set(teacherId, { at: Date.now(), state });
-    return state;
+    return await loadTrial(teacherId);
   } catch {
     return null;
   }
